@@ -1,24 +1,25 @@
 name: Supabase Keep Alive
 on:
   schedule:
-    - cron: '0 5 * * *'
+    - cron: '0 5 */2 * *'   # every 2 days is enough; daily is fine too
   workflow_dispatch:
-
-permissions:
-  actions: write
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase API
+      - name: Write heartbeat row
         run: |
-          curl -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/" \
-          -H "apikey: ${{ secrets.SUPABASE_SERVICE_KEY }}" \
-          -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_KEY }}"
-
-      - name: Keep this workflow enabled
-        env:
-          GH_TOKEN: ${{ github.token }}
+          curl --fail-with-body -sS -X POST \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/keep_alive" \
+            -H "apikey: ${{ secrets.SUPABASE_SERVICE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_KEY }}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=minimal" \
+            -d '{}'
+      - name: Read it back
         run: |
-          gh api -X PUT "repos/gvbree/real-estate-listings/actions/workflows/supabase_keep_alive.yml/enable"
+          curl --fail-with-body -sS \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/keep_alive?select=id&order=id.desc&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_SERVICE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_KEY }}"
